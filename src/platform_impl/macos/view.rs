@@ -514,7 +514,7 @@ declare_class!(
                 // that deliver the text apply the replacement to `ime_document`.
                 let delete = self.replaced(replacement_range);
                 self.ivars().ime_document.borrow_mut().insert(&string);
-                self.queue_commit(string, delete);
+                self.queue_commit(self.after_deferred_key_text(string), delete);
                 // WordCraft patch: input methods also commit outside a key press (a candidate
                 // clicked with the mouse, dictation), where no key follows to clear the marked text
                 // and reset the state: the next key would be swallowed
@@ -559,7 +559,7 @@ declare_class!(
                             self.ivars().committed_in_key_down.set(true);
                         }
                         self.ivars().ime_document.borrow_mut().insert(&string);
-                        self.queue_commit(string, delete);
+                        self.queue_commit(self.after_deferred_key_text(string), delete);
                     },
                     // Dropped text leaves `ime_document` as it is.
                     PlainInsert::Commit | PlainInsert::Ignore => {},
@@ -1144,6 +1144,14 @@ impl WinitView {
         deferred.truncate(keep);
         delete.before_bytes -= gone;
         (delete.before_bytes > 0 || delete.after_bytes > 0).then_some(delete)
+    }
+
+    /// `text` after the key's text that hasn't reached the app, which an input method inserted
+    /// earlier in the same key press. One commit carries both, in the order they were typed.
+    fn after_deferred_key_text(&self, text: String) -> String {
+        let mut typed = std::mem::take(&mut *self.ivars().deferred_key_text.borrow_mut());
+        typed.push_str(&text);
+        typed
     }
 
     /// Queue `Ime::Commit(text)`. While the app handles it, `take_ime_delete_surrounding` returns

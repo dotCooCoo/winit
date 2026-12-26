@@ -826,6 +826,16 @@ fn macos_korean_key_text_survives_a_replacement() {
         insert_text.contains("self.ivars().deferred_key_text.borrow_mut().push_str(&string);"),
         "insertText doesn't remember the key's text"
     );
+    // A commit later in the same key press follows the remembered text: both places that commit
+    // `string` put that text first.
+    assert_eq!(
+        insert_text
+            .matches("self.queue_commit(self.after_deferred_key_text(string), delete);")
+            .count(),
+        2,
+        "a commit overtakes the key's text"
+    );
+    assert!(!insert_text.contains("self.queue_commit(string, delete);"));
     let key_down = view_method(&view, "fn key_down(");
     assert!(
         key_down.contains("self.queue_commit(deferred, None);"),
